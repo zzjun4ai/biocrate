@@ -1,0 +1,3 @@
+recursive-include src/biocrate/_native *.c
+recursive-include benchmarks *.py
+recursive-include tests *.py

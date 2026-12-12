@@ -1,0 +1,64 @@
+name: Wheel installation
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.13"]
+        native: ["1", "0"]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      BIOCRATE_BUILD_NATIVE: ${{ matrix.native }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Build from source distribution
+        run: |
+          python -m pip install build
+          python -m build --outdir wheelhouse
+      - name: Install wheel for the downstream type check
+        run: |
+          wheels=(wheelhouse/*.whl)
+          [[ ${#wheels[@]} -eq 1 ]]
+          python -m pip install --no-deps "${wheels[0]}"
+          python -m pip install mypy
+      - name: Type-check imports from the installed wheel
+        working-directory: ${{ runner.temp }}
+        run: |
+          cp "$GITHUB_WORKSPACE/tests/typing_contract.py" .
+          python -m mypy --strict typing_contract.py
+      - name: Install wheel dependencies
+        run: |
+          wheels=(wheelhouse/*.whl)
+          [[ ${#wheels[@]} -eq 1 ]]
+          constraints=()
+          if [[ '${{ matrix.python }}' == '3.10' ]]; then
+            printf '%s\n' 'biopython==1.81' 'numpy==1.26.4' > "$RUNNER_TEMP/biocrate-constraints.txt"
+            constraints=(-c "$RUNNER_TEMP/biocrate-constraints.txt")
+          fi
+          python -m pip install "${constraints[@]}" "${wheels[0]}[chem,parquet]" pytest
+      - name: Test the installed package outside the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -c 'import os, biocrate; from importlib.metadata import version; print(biocrate.__file__, version("biopython")); assert biocrate.HAS_C == (os.environ["BIOCRATE_BUILD_NATIVE"] == "1")'
+          python -m pytest "$GITHUB_WORKSPACE/tests" -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: biocrate-${{ matrix.os }}-cp${{ matrix.python }}-native${{ matrix.native }}
+          path: wheelhouse/*.whl
