@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "biocrate"
-version = "0.1.1"
+version = "0.1.2"
 authors = [
   { name="zzjun4ai", email="zzjun4ai@gmail.com" }
 ]
