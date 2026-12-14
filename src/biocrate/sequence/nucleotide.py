@@ -4,12 +4,14 @@ import re
 from collections import Counter
 
 from .._native import _C
+from ..core.constants import DNA_BASES
 from .analysis import normalize_sequence, reverse_complement, translate_sequence
 
 __all__ = ["reverse_complement", "translate_sequence", "transcribe", "back_transcribe",
            "six_frame_translation", "count_kmers"]
 
-_COMPLEMENT = str.maketrans("ACGT", "TGCA")
+_COMPLEMENT = str.maketrans(DNA_BASES, "TGCA")
+_DNA_RUN = re.compile(f"[{DNA_BASES}]+")
 
 
 def transcribe(dna: str) -> str:
@@ -48,7 +50,7 @@ def count_kmers(dna: str, k: int, *, canonical: bool = False) -> dict[str, int]:
     if _C is not None and k <= 10 and 4**k <= 16 * len(dna):
         return _C.count_kmers(dna, k, canonical)
     counts = Counter()
-    for run in re.finditer("[ACGT]+", dna):
+    for run in _DNA_RUN.finditer(dna):
         for i in range(run.start(), run.end() - k + 1):
             word = dna[i:i + k]
             if canonical:

@@ -4,13 +4,15 @@ from warnings import catch_warnings, simplefilter
 
 from .._native import _C
 from .paths import file_sha256
-from .text import _open
+from .text import GZIP_SUFFIX, _open
+
+STRUCTURE_SUFFIXES = frozenset({".pdb", ".cif", ".mmcif"})
 
 
 def _structure_format(path):
     path = Path(path)
-    ext = (path.with_suffix("") if path.suffix.lower() == ".gz" else path).suffix.lower()
-    if ext not in {".pdb", ".cif", ".mmcif"}:
+    ext = (path.with_suffix("") if path.suffix.lower() == GZIP_SUFFIX else path).suffix.lower()
+    if ext not in STRUCTURE_SUFFIXES:
         raise ValueError(f"Unsupported structure format: {ext}")
     return ext
 
@@ -91,7 +93,7 @@ def _read_structure(path, ext, *, structure_id=None, native=True):
 
     if structure_id is None:
         name = Path(path)
-        if name.suffix.lower() == ".gz":
+        if name.suffix.lower() == GZIP_SUFFIX:
             name = name.with_suffix("")
         structure_id = name.stem
     with _open(path, "rt") as handle:

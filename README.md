@@ -64,6 +64,12 @@ with TemporaryDirectory() as folder:
 | `metrics` | 分类、回归与检索 | `evaluate_binary_classification`、`evaluate_regression`、`evaluate_retrieval` |
 | `core` | 公共常量与编码 | `atomic_number`、`atomic_mass`、`one_hot_encode`、`constants` |
 
+## 公共常量
+
+从 `biocrate.core.constants` 导入共享常量。 `DNA_BASES`、`RNA_BASES` 只包含确定碱基，`DNA_IUPAC_ALPHABET` 和 `RNA_IUPAC_ALPHABET` 还包含歧义码。`STANDARD_AMINO_ACIDS` 与 `AMINO_ACID_3_TO_1`、`AMINO_ACID_1_TO_3` 都基于标准 20 种氨基酸。`PROTEIN_BACKBONE_ATOM_NAMES` 按 N、CA、C、O 排列，`HYDROGEN_ELEMENT_SYMBOLS` 用于筛选重原子。
+
+结构中的水残基代码和默认脱溶剂名单各自定义。EC 类别和动力学单位、反应 SMILES 分隔符、结构文件后缀与数据库端点在对应的功能模块中维护。
+
 ## 文件读写
 
 函数名使用 `snake_case`，公开数据类使用 `PascalCase`。文件路径放在第一个参数，转换函数按输入、输出顺序传参。

@@ -4,9 +4,12 @@ import io
 import re
 from pathlib import Path
 
-from ..core.constants import RCSB_FASTA_MIRROR, RCSB_LIGAND_MIRROR
 from ..io.text import _open
 from ._http import get
+
+RCSB_DOWNLOAD_URL = "https://files.rcsb.org/download/"
+RCSB_FASTA_URL = "https://www.rcsb.org/fasta/entry/"
+RCSB_LIGAND_URL = "https://data.rcsb.org/rest/v1/core/chemcomp/"
 
 
 def _pdb_id(value):
@@ -17,22 +20,22 @@ def _pdb_id(value):
 
 def download_rcsb_cif(pdb_id: str) -> str:
     name = _pdb_id(pdb_id) + ".cif"
-    Path(name).write_bytes(get("https://files.rcsb.org/download/" + name).content)
+    Path(name).write_bytes(get(RCSB_DOWNLOAD_URL + name).content)
     return name
 
 
 def download_rcsb_pdb(pdb_id: str) -> str:
     name = _pdb_id(pdb_id) + ".pdb"
-    Path(name).write_bytes(get("https://files.rcsb.org/download/" + name).content)
+    Path(name).write_bytes(get(RCSB_DOWNLOAD_URL + name).content)
     return name
 
 
 def fetch_rcsb_ligand_info(ligand_id: str) -> dict:
-    return get(RCSB_LIGAND_MIRROR + ligand_id.upper()).json()
+    return get(RCSB_LIGAND_URL + ligand_id.upper()).json()
 
 
 def fetch_rcsb_fasta(pdb_id: str) -> str:
-    return get(RCSB_FASTA_MIRROR + _pdb_id(pdb_id).upper()).text
+    return get(RCSB_FASTA_URL + _pdb_id(pdb_id).upper()).text
 
 
 def fetch_rcsb_chain_fasta(pdb_id: str, chain_id: str) -> str:

@@ -2,6 +2,9 @@
 
 from .._native import _C
 
+REACTION_SIDE_SEPARATOR = ">"
+COMPONENT_SEPARATOR = "."
+
 
 def split_reaction(smiles: str) -> tuple[list[str], list[str], list[str]]:
     """Split reactants, agents and products, retaining duplicates and order."""
@@ -9,11 +12,12 @@ def split_reaction(smiles: str) -> tuple[list[str], list[str], list[str]]:
         result = _C.split_reaction(smiles)
         if result is not NotImplemented:
             return result
-    if not isinstance(smiles, str) or smiles.count(">") != 2:
+    if not isinstance(smiles, str) or smiles.count(REACTION_SIDE_SEPARATOR) != 2:
         raise ValueError("Expected reactants>agents>products or reactants>>products")
     text = smiles.strip()
-    left, middle, right = text.split(">")
-    groups = left.split("."), middle.split(".") if middle else [], right.split(".")
+    left, middle, right = text.split(REACTION_SIDE_SEPARATOR)
+    groups = (left.split(COMPONENT_SEPARATOR), middle.split(COMPONENT_SEPARATOR) if middle else [],
+              right.split(COMPONENT_SEPARATOR))
     if len(text.split()) != 1 or "" in groups[0] or "" in groups[1] or "" in groups[2]:
         raise ValueError("Empty component or whitespace inside reaction SMILES")
     return groups
@@ -41,7 +45,7 @@ def _molecules(smiles):
 
 
 def _join(groups):
-    return ">".join(".".join(side) for side in groups)
+    return REACTION_SIDE_SEPARATOR.join(COMPONENT_SEPARATOR.join(side) for side in groups)
 
 
 def is_valid_reaction(smiles: str) -> bool:

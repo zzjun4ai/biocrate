@@ -1,9 +1,14 @@
 """UniProtKB and UniParc access. Parse local entries with biocrate.enzyme."""
 
-from ..core.constants import UNIPROT_ACCESSION_PATTERN
+import re
+
 from ..enzyme import parse_catalytic_activities, parse_enzyme_annotation
 from ..io.json import iter_jsonl, read_json
 from ._http import get
+
+UNIPROT_ACCESSION_PATTERN = re.compile(
+    r"^(?:" r"[OPQ][0-9][A-Z0-9]{3}[0-9]" r"|" r"[A-NR-Z][0-9][A-Z][A-Z0-9]{2}[0-9]" r"|" r"[A-NR-Z][0-9][A-Z][A-Z0-9]{2}[0-9][A-Z0-9]{3}[0-9]" r")$"
+)
 
 _BASE = "https://rest.uniprot.org"
 

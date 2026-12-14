@@ -3,6 +3,7 @@
 import re
 
 from .._native import _C
+from ..core.constants import DNA_BASES, RNA_BASES
 from .analysis import _ALPHABETS, normalize_sequence
 
 # Ambiguous and extended protein letters are preserved by cleanup.
@@ -35,7 +36,7 @@ def clean_sequence(sequence, *, molecule_type="protein", remove_gaps=False, remo
 def ambiguous_positions(sequence, *, molecule_type="protein"):
     """Return zero-based positions in the cleaned sequence of unknown or ambiguous symbols."""
     seq, _ = clean_sequence(sequence, molecule_type=molecule_type)
-    known = {"DNA": "ACGT", "RNA": "ACGU", "protein": _ALPHABETS["protein"] + "OU"}[molecule_type]
+    known = {"DNA": DNA_BASES, "RNA": RNA_BASES, "protein": _ALPHABETS["protein"] + "OU"}[molecule_type]
     return [i for i, ch in enumerate(seq) if ch not in known]
 
 

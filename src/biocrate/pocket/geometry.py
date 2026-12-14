@@ -3,7 +3,7 @@
 from math import dist
 
 from .._native import _C
-from ..core.constants import H_ATOMS
+from ..core.constants import HYDROGEN_ELEMENT_SYMBOLS
 from .pocket import _point, _radius, _resolve
 
 
@@ -13,7 +13,7 @@ def get_residues(structure, site):
 
 
 def _atoms(residues, heavy_only=True):
-    return [a for res in residues for a in res if not heavy_only or a.element not in H_ATOMS]
+    return [a for res in residues for a in res if not heavy_only or a.element not in HYDROGEN_ELEMENT_SYMBOLS]
 
 
 def get_atoms(structure, site, *, heavy_only=True):

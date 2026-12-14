@@ -1,5 +1,8 @@
 """Shared mmCIF category and residue decoding."""
 
+WATER_RESIDUE_NAMES = frozenset({"HOH", "WAT"})
+
+
 def _rows(cif, category, fields, *, optional=()):
     size = next((len(cif[f"{category}.{field}"]) for field in fields if f"{category}.{field}" in cif), 0)
     if not size:
@@ -23,7 +26,7 @@ def _residue_key(chain, comp, number, insertion, group="ATOM"):
         return None
     flag = " "
     if group == "HETATM":
-        flag = "W" if comp in ("HOH", "WAT") else f"H_{comp}"
+        flag = "W" if comp in WATER_RESIDUE_NAMES else f"H_{comp}"
     return chain, (flag, int(number), insertion if _present(insertion) else " ")
 
 

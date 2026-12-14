@@ -3,6 +3,9 @@ from os import PathLike
 
 from ..io.structure import read_structure, write_structure
 from ..sequence import align_pairwise
+from ._cif import WATER_RESIDUE_NAMES
+
+DEFAULT_SOLVENT_RESIDUE_NAMES = WATER_RESIDUE_NAMES | {"GOL", "DOD", "SOL"}
 
 
 def _first_model(structure):
@@ -75,7 +78,7 @@ def ca_contacts(model, cutoff: float = 8.0) -> list:
     return sorted((min(key(a), key(b)), max(key(a), key(b)), float(a - b)) for a, b in pairs)
 
 
-def remove_solvent(file_path, save_path, solvents={"HOH", "WAT", "GOL", "DOD", "SOL"}):
+def remove_solvent(file_path, save_path, solvents=DEFAULT_SOLVENT_RESIDUE_NAMES):
     structure = read_structure(file_path)
     solvents = {x.upper() for x in solvents}
     for model in structure:  # type: ignore

@@ -4,9 +4,9 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "biocrate"
-version = "0.1.0"
+version = "0.1.1"
 authors = [
-  { name="Zhijun Zhang", email="jundecno@gmail.com" }
+  { name="zzjun4ai", email="zzjun4ai@gmail.com" }
 ]
 description = "A toolkit for biological and molecular data processing"
 readme = "README.md"
@@ -62,9 +62,9 @@ all = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/jundecno/biocrate"
-Repository = "https://github.com/jundecno/biocrate"
-Issues = "https://github.com/jundecno/biocrate/issues"
+Homepage = "https://github.com/zzjun4ai/biocrate"
+Repository = "https://github.com/zzjun4ai/biocrate"
+Issues = "https://github.com/zzjun4ai/biocrate/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]

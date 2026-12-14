@@ -1,9 +1,17 @@
 """EC syntax and classification. No registry lookup is implied."""
 
 import re
+from types import MappingProxyType
 
-_CLASSES = ("Oxidoreductases", "Transferases", "Hydrolases", "Lyases",
-            "Isomerases", "Ligases", "Translocases")
+EC_CLASS_NAMES = MappingProxyType({
+    1: "Oxidoreductases",
+    2: "Transferases",
+    3: "Hydrolases",
+    4: "Lyases",
+    5: "Isomerases",
+    6: "Ligases",
+    7: "Translocases",
+})
 _EC = re.compile(r"(?:EC\s*:?\s*)?([1-7]\.(?:[1-9][0-9]*|-)\.(?:[1-9][0-9]*|-)\.(?:n?[1-9][0-9]*|-))", re.I)
 
 
@@ -47,7 +55,7 @@ def ec_prefix(value: str, level: int) -> str:
 
 
 def ec_class_name(value: str) -> str:
-    return _CLASSES[parse_ec_number(value)[0] - 1]
+    return EC_CLASS_NAMES[parse_ec_number(value)[0]]
 
 
 def ec_common_depth(left: str, right: str) -> int:

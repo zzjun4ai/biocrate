@@ -4,6 +4,7 @@ from collections import Counter
 from math import isfinite
 
 from .._native import _C
+from ..core.constants import DNA_IUPAC_ALPHABET, RNA_IUPAC_ALPHABET, STANDARD_AMINO_ACIDS
 
 __all__ = [
     "normalize_sequence", "sequence_stats", "reverse_complement", "translate_sequence",
@@ -11,9 +12,9 @@ __all__ = [
 ]
 
 _ALPHABETS = {
-    "DNA": "ACGTRYSWKMBDHVN",
-    "RNA": "ACGURYSWKMBDHVN",
-    "protein": "ACDEFGHIKLMNPQRSTVWY",
+    "DNA": DNA_IUPAC_ALPHABET,
+    "RNA": RNA_IUPAC_ALPHABET,
+    "protein": STANDARD_AMINO_ACIDS,
 }
 
 

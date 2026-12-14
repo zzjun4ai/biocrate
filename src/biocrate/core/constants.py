@@ -1,4 +1,4 @@
-import re
+from types import MappingProxyType
 
 MAP_SIZE = 1073741824
 
@@ -15,26 +15,27 @@ def atomic_mass(symbol):
     return periodictable.elements.symbol(symbol[:1].upper() + symbol[1:].lower()).mass
 
 
-MAIN_ATOMS = frozenset({"N": 0, "CA": 1, "C": 2, "O": 3})
-H_ATOMS = frozenset({"H", "D"})
+DNA_BASES = "ACGT"
+RNA_BASES = "ACGU"
+DNA_IUPAC_ALPHABET = DNA_BASES + "RYSWKMBDHVN"
+RNA_IUPAC_ALPHABET = RNA_BASES + "RYSWKMBDHVN"
+PROTEIN_BACKBONE_ATOM_NAMES = ("N", "CA", "C", "O")
+HYDROGEN_ELEMENT_SYMBOLS = frozenset({"H", "D"})
 PDB_MIRROR = "https://files.wwpdb.org/pub/pdb/data/structures/all/pdb/pdb"
 PDB_BUNDLE_MIRROR = "ftp://ftp.wwpdb.org/pub/pdb/compatible/pdb_bundle/"
 PDBE_MIRROR = "https://www.ebi.ac.uk/pdbe-srv/view/entry/"
-RCSB_FASTA_MIRROR = "https://www.rcsb.org/fasta/entry/"
-RCSB_LIGAND_MIRROR = "https://data.rcsb.org/rest/v1/core/chemcomp/"
-UNIPROT_ACCESSION_PATTERN = re.compile(
-    r"^(?:" r"[OPQ][0-9][A-Z0-9]{3}[0-9]" r"|" r"[A-NR-Z][0-9][A-Z][A-Z0-9]{2}[0-9]" r"|" r"[A-NR-Z][0-9][A-Z][A-Z0-9]{2}[0-9][A-Z0-9]{3}[0-9]" r")$"
-)
 EFETCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi"
 # fmt: off
 SEC_STRUC = ["H", "B", "E", "G", "I", "T", "S", "-"]
 SEC_STRUC_DICT = {s: i for i, s in enumerate(SEC_STRUC)}
-STAND_RESI_DICT = {
+AMINO_ACID_3_TO_1 = MappingProxyType({
     "ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C",
     "GLN": "Q", "GLU": "E", "GLY": "G", "HIS": "H", "ILE": "I",
     "LEU": "L", "LYS": "K", "MET": "M", "PHE": "F", "PRO": "P",
     "SER": "S", "THR": "T", "TRP": "W", "TYR": "Y", "VAL": "V",
-}
+})
+AMINO_ACID_1_TO_3 = MappingProxyType({one: three for three, one in AMINO_ACID_3_TO_1.items()})
+STANDARD_AMINO_ACIDS = "".join(sorted(AMINO_ACID_1_TO_3))
 
 SIDECHAIN_HBD_DICT = {
     "A": 0, "R": 3, "N": 1, "D": 0, "C": 1,
@@ -92,14 +93,8 @@ CHARGE_PH7_DICT = {
     "S": 0.0, "T": 0.0, "W": 0.0, "Y": 0.0, "V": 0.0,
 }
 
-STAND_ONE_RESI = [
-    "A", "R", "N", "D", "C", "Q", "E", "G", "H", "I",
-    "L", "K", "M", "F", "P", "S", "T", "W", "Y", "V"
-]
-STAND_RESI_SET = set(STAND_RESI_DICT.keys())
-STAND_RESI_ONE_SET = set(STAND_RESI_DICT.values())
-POLAR_DICT = {aa: int(aa in {"R", "N", "D", "C", "Q", "E", "H", "K", "S", "T", "Y"}) for aa in STAND_ONE_RESI}
-AROMATIC_DICT = {aa: int(aa in {"F", "W", "Y", "H"}) for aa in STAND_ONE_RESI}
-SULFUR_DICT = {aa: float(aa in {"C", "M"}) for aa in STAND_ONE_RESI}
-BETA_BRANCHED_DICT = {aa: float(aa in {"V", "I", "T"}) for aa in STAND_ONE_RESI}
+POLAR_DICT = {aa: int(aa in {"R", "N", "D", "C", "Q", "E", "H", "K", "S", "T", "Y"}) for aa in AMINO_ACID_1_TO_3}
+AROMATIC_DICT = {aa: int(aa in {"F", "W", "Y", "H"}) for aa in AMINO_ACID_1_TO_3}
+SULFUR_DICT = {aa: float(aa in {"C", "M"}) for aa in AMINO_ACID_1_TO_3}
+BETA_BRANCHED_DICT = {aa: float(aa in {"V", "I", "T"}) for aa in AMINO_ACID_1_TO_3}
 # fmt: on

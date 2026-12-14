@@ -1,8 +1,8 @@
-from ..core.constants import STAND_RESI_DICT
+from ..core.constants import AMINO_ACID_3_TO_1
 
 
 def three_to_one(res_name):
-    return STAND_RESI_DICT.get(res_name, "X")
+    return AMINO_ACID_3_TO_1.get(res_name, "X")
 
 
 def encode_angle_sincos(angle):

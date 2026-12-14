@@ -5,8 +5,11 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 
+GZIP_SUFFIX = ".gz"
+
+
 def _open(path, mode):
-    opener = gzip.open if Path(path).suffix.lower() == ".gz" else open
+    opener = gzip.open if Path(path).suffix.lower() == GZIP_SUFFIX else open
     if "b" in mode:
         return opener(path, mode)
     return opener(path, mode, encoding="utf-8", newline=None if "r" in mode else "")
