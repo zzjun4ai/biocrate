@@ -2,8 +2,9 @@ from math import isfinite
 from os import PathLike
 
 from ..io.structure import read_structure, write_structure
-from ..sequence import align_pairwise
 from ._cif import WATER_RESIDUE_NAMES
+from ._roles import is_protein
+from .numbering import _protein_aligner, _reference
 
 DEFAULT_SOLVENT_RESIDUE_NAMES = WATER_RESIDUE_NAMES | {"GOL", "DOD", "SOL"}
 
@@ -39,34 +40,33 @@ def extract_sequence(structure, chain_id: str, *, standard: bool = False) -> str
 def chain_sequence(chain, *, standard: bool = False) -> str:
     """Observed amino acids in chain order. Omit waters, ligands and missing positions."""
     from Bio.Data.PDBData import protein_letters_3to1, protein_letters_3to1_extended
-    from Bio.PDB.Polypeptide import is_aa
 
     table = protein_letters_3to1 if standard else protein_letters_3to1_extended
-    return "".join(table.get(res.resname.upper(), "X") for res in chain if is_aa(res))
+    return "".join(table.get(res.resname.upper(), "X") for res in chain if is_protein(res))
 
 
 def map_residues(chain, reference: str) -> dict:
     """Map observed Bio.PDB residue IDs to zero-based reference indices or None.
 
-    Uses the first optimal global alignment of standard amino acids. Check
+    Uses the first optimal global alignment, including unknown positions (X). Check
     ambiguous alignments separately for repeated motifs or incomplete chains.
     """
-    from Bio.PDB.Polypeptide import is_aa
 
-    residues = [res.id for res in chain if is_aa(res)]
-    alignment = align_pairwise(reference, chain_sequence(chain), molecule_type="protein")
+    residues = [res.id for res in chain if is_protein(res)]
+    if not residues:
+        return {}
+    alignment = _protein_aligner().align(_reference(reference), chain_sequence(chain))[0]
     return {residues[j]: int(i) if i >= 0 else None for i, j in alignment.indices.T if j >= 0}
 
 
 def ca_contacts(model, cutoff: float = 8.0) -> list:
     """Undirected C-alpha contacts in angstroms, using full residue keys."""
     from Bio.PDB import NeighborSearch
-    from Bio.PDB.Polypeptide import is_aa
 
     if not isfinite(cutoff) or cutoff <= 0:
         raise ValueError("cutoff must be finite and positive")
     model = _first_model(model)
-    atoms = [res["CA"] for res in model.get_residues() if is_aa(res) and "CA" in res]
+    atoms = [res["CA"] for res in model.get_residues() if is_protein(res) and "CA" in res]
     if len(atoms) < 2:
         return []
 

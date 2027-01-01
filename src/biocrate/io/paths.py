@@ -26,8 +26,8 @@ def list_files_recursive(folder):
 
 def uniprot_id_to_path(accession, directory_only=False, extension="cif"):
     if directory_only:
-        return os.path.join(accession[:2], accession[2:4], accession[4:6], accession)
-    return os.path.join(accession[:2], accession[2:4], accession[4:6], f"{accession}.{extension}")
+        return os.path.join(accession[:2], accession[2:4], accession)
+    return os.path.join(accession[:2], accession[2:4], f"{accession}.{extension}")
 
 
 def pdb_id_to_path(pdb_id, directory_only=False, extension="cif"):

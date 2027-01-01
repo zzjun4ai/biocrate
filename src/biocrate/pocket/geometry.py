@@ -4,6 +4,7 @@ from math import dist
 
 from .._native import _C
 from ..core.constants import HYDROGEN_ELEMENT_SYMBOLS
+from ..protein._roles import is_protein
 from .pocket import _point, _radius, _resolve
 
 
@@ -31,8 +32,8 @@ def get_atom_coordinates(structure, site, *, heavy_only=True):
 
 
 def get_ca_coordinates(structure, site):
-    """Skip residues without C-alpha, preserving the order of the remaining residues."""
-    return _coordinates(r["CA"] for r in get_residues(structure, site) if "CA" in r)
+    """Return protein C-alpha coordinates in selection order."""
+    return _coordinates(r["CA"] for r in get_residues(structure, site) if is_protein(r) and "CA" in r)
 
 
 def _nonempty(coords):

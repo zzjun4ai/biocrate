@@ -35,7 +35,7 @@ _ATOM_RESIDUE_FIELDS = ("pdbx_PDB_model_num", "label_asym_id", "label_seq_id", "
 
 
 def _atom_residues(cif):
-    optional = ("pdbx_PDB_model_num", "auth_seq_id", "pdbx_sifts_xref_db_acc", "pdbx_sifts_xref_db_num")
+    optional = ("pdbx_PDB_model_num", "label_seq_id", "auth_seq_id", "pdbx_sifts_xref_db_acc", "pdbx_sifts_xref_db_num")
     residues = {}
     for model, label, label_num, author, author_num, insertion, comp, group, acc, position in \
             _rows(cif, "_atom_site", _ATOM_RESIDUE_FIELDS, optional=optional):

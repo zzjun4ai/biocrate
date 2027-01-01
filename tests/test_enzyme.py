@@ -74,3 +74,15 @@ def test_uniprot_annotation_keeps_activity_evidence_separate():
     assert first["directions"][0]["rhea_id"] == "RHEA:23445"
     assert first["chebi_ids"] == ["CHEBI:57945"]
     assert enzyme.extract_reaction_ids(entry) == ["RHEA:23444"]
+
+
+def test_alternative_and_component_ec_numbers():
+    def name(ec):
+        return {"ecNumbers": [{"value": ec}]}
+
+    entry = {"proteinDescription": {
+        "recommendedName": name("1.1.1.27"), "alternativeNames": [name("1.1.1.-")],
+        "includes": [{"recommendedName": name("2.7.4.6")}],
+        "contains": [{"alternativeNames": [name("1.1.1.-")]}],
+    }}
+    assert enzyme.parse_enzyme_annotation(entry)["ec_numbers"] == ["1.1.1.27", "1.1.1.-", "2.7.4.6"]

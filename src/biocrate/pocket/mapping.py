@@ -1,6 +1,7 @@
 """Map selection keys to observed or reference sequence coordinates."""
 
 from ..protein import map_residues
+from ..protein._roles import is_protein
 from .geometry import get_residues
 from .pocket import _resolve, _residue_key
 
@@ -15,9 +16,7 @@ def get_residue_names(structure, site):
 
 
 def _observed(model, chain_ids):
-    from Bio.PDB.Polypeptide import is_aa
-
-    return {chain: [_residue_key(r) for r in model[chain] if is_aa(r)] for chain in chain_ids}
+    return {chain: [_residue_key(r) for r in model[chain] if is_protein(r)] for chain in chain_ids}
 
 
 def get_residue_indices(structure, site):
@@ -63,15 +62,8 @@ def map_to_uniprot(structure, site, mapping):
     for key, residue in zip(site, residues):
         author, (_, number, insertion) = _source_key(model, key)[0]
         result[key] = mapping.get((model.serial_num, author, number, insertion.strip())) \
-            if _is_amino_acid(residue) else None
+            if is_protein(residue) else None
     return result
-
-
-def _is_amino_acid(residue):
-    from Bio.PDB.Polypeptide import is_aa
-
-    return is_aa(residue)
-
 
 
 def _source_key(model, key):

@@ -8,7 +8,7 @@ from typing import TypedDict
 
 from .._native import _C
 from ..enzyme import extract_reaction_ids
-from .datasets import group_split
+from .datasets import deduplicate_sequences, group_split
 
 Pair = tuple[str, str]
 
@@ -94,12 +94,20 @@ def pair_overlap(left: Iterable[Pair], right: Iterable[Pair]) -> dict:
     }
 
 
-def split_double_cold(pairs: Iterable[Pair], *, test_fraction: float = 0.2, seed: int = 42):
+def _split_records(pairs, sequences):
+    representatives = None
+    if sequences is not None:
+        _, representatives = deduplicate_sequences(sequences.items())
+    return _pairs(pairs, enzyme_ids=representatives)
+
+
+def split_double_cold(pairs: Iterable[Pair], *, test_fraction: float = 0.2, seed: int = 42,
+                      sequences: Mapping[str, str] | None = None):
     """Keep each connected component intact. Return original row indices, including duplicates.
 
-    Fraction is by component count. Inputs may use cluster IDs in place of either ID.
+    Fraction is by component count. Pass sequences to group identical enzyme sequences across IDs.
     """
-    labels = _component_labels(_pairs(pairs))
+    labels = _component_labels(_split_records(pairs, sequences))
     if len(set(labels)) < 2:
         raise ValueError("Need at least two connected components to isolate both enzymes and reactions")
     return group_split(map(str, labels), test_fraction=test_fraction, seed=seed)
@@ -173,20 +181,21 @@ def _audit_split(
             "splits": report, "overlaps": overlaps}
 
 
-def audit_pair_split(pairs: Iterable[Pair], splits: Mapping[str, Iterable[int]]) -> PairSplitReport:
-    """Check coverage, row counts and shared enzyme/reaction IDs for supplied row splits."""
-    records = list(_pairs(pairs))
+def audit_pair_split(pairs: Iterable[Pair], splits: Mapping[str, Iterable[int]], *, sequences=None) -> PairSplitReport:
+    """Check coverage and overlaps. With sequences, enzyme IDs are sequence representatives."""
+    records = list(_split_records(pairs, sequences))
     return _audit_split(records, _component_labels(records), splits)
 
 
 def split_double_cold_three_way(
     pairs: Iterable[Pair], *, validation_fraction: float = 0.1, test_fraction: float = 0.1, seed: int = 42,
+    sequences: Mapping[str, str] | None = None,
 ) -> tuple[dict[str, list[int]], PairSplitReport]:
-    """Return (row splits, audit), approximating fractions by rows with intact components."""
+    """Keep components intact. With sequences, group and report enzymes by exact sequence."""
     validation_and_test = validation_fraction + test_fraction
     if not (validation_fraction > 0 and test_fraction > 0 and validation_and_test < 1):
         raise ValueError("Need positive validation and test fractions with a sum below 1")
-    records = list(_pairs(pairs))
+    records = list(_split_records(pairs, sequences))
     labels = _component_labels(records)
     members = defaultdict(list)
     for i, label in enumerate(labels):

@@ -62,7 +62,9 @@ def test_text_pickle_and_paths(tmp_path):
     assert io.file_stem(path=path) == "example"
     assert len(io.generate_uuid()) == 32
     assert Path(io.pdb_id_to_path("1tim", directory_only=True)) == Path("ti/1tim")
-    assert Path(io.uniprot_id_to_path("P12345")) == Path("P1/23/45/P12345.cif")
+    assert Path(io.uniprot_id_to_path("P12345")) == Path("P1/23/P12345.cif")
+    assert Path(io.uniprot_id_to_path("A0A017SR40", directory_only=True)) == Path("A0/A0/A0A017SR40")
+    assert Path(io.uniprot_id_to_path("P12345", extension="pdb")) == Path("P1/23/P12345.pdb")
     io.write_pickle(path, {"a": 2})
     assert io.read_pickle(path) == {"a": 2}
 

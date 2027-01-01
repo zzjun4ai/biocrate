@@ -48,6 +48,12 @@ def parse_enzyme_annotation(entry: dict) -> dict:
     activities = parse_catalytic_activities(entry)
     ecs = [ec["value"] for name in names for ec in name.get("ecNumbers", [])]
     ecs.extend(a["ec_number"] for a in activities if a["ec_number"])
+    additional = list(desc.get("alternativeNames", []))
+    for part in (*desc.get("includes", []), *desc.get("contains", [])):
+        additional.append(part.get("recommendedName", {}))
+        additional.extend(part.get("submissionNames", []))
+        additional.extend(part.get("alternativeNames", []))
+    ecs.extend(ec["value"] for name in additional for ec in name.get("ecNumbers", []))
     organism = entry.get("organism", {})
     return {
         "accession": entry.get("primaryAccession"),

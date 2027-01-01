@@ -58,6 +58,8 @@ def _rows(path, delimiter, columns):
 
 
 def _write(path, records, columns, delimiter, null_value):
+    if null_value is not None and not isinstance(null_value, str):
+        raise TypeError("null_value must be a string or None")
     fields = list(columns)
     _validate_columns(fields)
     with _atomic_path(path) as temp, _table(temp, "wt") as handle:
@@ -67,7 +69,7 @@ def _write(path, records, columns, delimiter, null_value):
             if len(row) != len(fields) or not all(k in row for k in fields):
                 raise ValueError(f"Record {i} does not match table columns")
             if null_value is not None:
-                if null_value in row.values():
+                if any(v is not None and str(v) == null_value for v in row.values()):
                     raise ValueError(f"Null marker occurs as a value at record {i}")
                 row = {k: null_value if v is None else v for k, v in row.items()}
             writer.writerow(row)

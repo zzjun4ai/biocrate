@@ -51,14 +51,14 @@ def _read_cif_columns(handle, columns):
 def _read_pdb_native(lines, structure_id):
     from Bio.PDB import parse_pdb_header
     from Bio.PDB.PDBExceptions import PDBConstructionException, PDBConstructionWarning
-    from Bio.PDB.StructureBuilder import StructureBuilder
+    from ._builder import StructureReader
     import numpy as np
 
     decoded = _C.pdb_atoms(lines)
     if decoded is NotImplemented:
         return None
     records, xyz = decoded
-    builder = StructureBuilder()
+    builder = StructureReader()
     builder.init_structure(structure_id)
     builder.set_header(parse_pdb_header(StringIO("".join(lines[:records[0][0]]))))
     coordinates = np.frombuffer(xyz, dtype="f").reshape(-1, 3)
@@ -91,6 +91,9 @@ def _read_pdb_native(lines, structure_id):
 def _read_structure(path, ext, *, structure_id=None, native=True):
     from Bio.PDB import MMCIFParser, PDBParser
 
+    from ..protein._roles import annotate_cif, annotate_pdb
+    from ._builder import StructureReader
+
     if structure_id is None:
         name = Path(path)
         if name.suffix.lower() == GZIP_SUFFIX:
@@ -98,25 +101,29 @@ def _read_structure(path, ext, *, structure_id=None, native=True):
         structure_id = name.stem
     with _open(path, "rt") as handle:
         if ext == ".pdb":
-            if native and _C is not None:
-                lines = handle.readlines()
-                structure = _read_pdb_native(lines, structure_id)
-                if structure is not None:
-                    return structure
-                handle = StringIO("".join(lines))
-            return PDBParser(QUIET=True).get_structure(structure_id, handle)
-        parser = MMCIFParser(QUIET=True)
-        if not native or _C is None or not hasattr(parser, "_get_header"):
-            return parser.get_structure(structure_id, handle)
-        from Bio.PDB.PDBExceptions import PDBConstructionWarning
+            lines = handle.readlines()
+            structure = _read_pdb_native(lines, structure_id) if native and _C is not None else None
+            if structure is None:
+                parser = PDBParser(QUIET=True, structure_builder=StructureReader())
+                structure = parser.get_structure(structure_id, StringIO("".join(lines)))
+            annotate_pdb(structure, lines)
+            return structure
 
-        # Same builder, numbering and header metadata as MMCIFParser.get_structure.
-        parser._mmcif_dict = _read_cif_dict(handle)
-        with catch_warnings():
-            simplefilter("ignore", PDBConstructionWarning)
-            parser._build_structure(structure_id)
-            parser._structure_builder.set_header(parser._get_header())
-        return parser._structure_builder.get_structure()
+        parser = MMCIFParser(QUIET=True, structure_builder=StructureReader())
+        if not native or _C is None or not hasattr(parser, "_get_header"):
+            structure = parser.get_structure(structure_id, handle)
+        else:
+            from Bio.PDB.PDBExceptions import PDBConstructionWarning
+
+            # Same builder, numbering and header metadata as MMCIFParser.get_structure.
+            parser._mmcif_dict = _read_cif_dict(handle)
+            with catch_warnings():
+                simplefilter("ignore", PDBConstructionWarning)
+                parser._build_structure(structure_id)
+                parser._structure_builder.set_header(parser._get_header())
+            structure = parser._structure_builder.get_structure()
+        annotate_cif(structure, parser._mmcif_dict)
+        return structure
 
 
 def _source_state(path):
@@ -135,10 +142,11 @@ def read_structure(path, *, structure_id=None, native=True):
 
 
 def _write_structure(structure, path, ext):
-    from Bio.PDB import PDBIO, MMCIFIO
+    from Bio.PDB import PDBIO
+    from ._entities import EntityWriter, write_role_remarks
     from .text import _atomic_path
 
-    writer = PDBIO() if ext == ".pdb" else MMCIFIO()
+    writer = PDBIO() if ext == ".pdb" else EntityWriter()
     writer.set_structure(structure)
     if ext == ".pdb":
         serials = [model.serial_num for model in writer.structure]
@@ -148,6 +156,8 @@ def _write_structure(structure, path, ext):
             writer.use_model_flag = 1
     with _atomic_path(path) as temporary:
         with _open(temporary, "wt") as handle:
+            if ext == ".pdb":
+                write_role_remarks(writer.structure, handle)
             writer.save(handle)
 
 

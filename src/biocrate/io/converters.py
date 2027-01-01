@@ -1,5 +1,6 @@
 from os import PathLike
 
+from .text import _atomic_path, _open
 from .fasta import read_fasta, write_fasta
 from .json import read_json, write_json
 from .structure import _read_structure, _write_structure
@@ -46,52 +47,82 @@ def mmcif_to_pdb(mmcif_file: str | PathLike, pdb_file: str | PathLike) -> None:
     _write_structure(_read_structure(mmcif_file, ".cif"), pdb_file, ".pdb")
 
 
-def sdf_to_mol2(sdf_file: str | PathLike, mol2_file: str | PathLike) -> None:
-    from openbabel import pybel  # type: ignore
+def _molecule_blocks(handle, fmt):
+    # pybel.readfile stops at the first bad record as if it had reached EOF.
+    block = []
+    for line in handle:
+        if fmt == "mol2" and line.strip() == "@<TRIPOS>MOLECULE" and block:
+            if any(s.strip() and not s.startswith("#") for s in block):
+                yield "".join(block)
+            block = []
+        block.append(line)
+        if fmt == "sdf" and line.strip() == "$$$$":
+            yield "".join(block)
+            block = []
+    if any(s.strip() for s in block):
+        yield "".join(block)
 
-    output = pybel.Outputfile("mol2", str(mol2_file), overwrite=True)
-    for mol in pybel.readfile("sdf", str(sdf_file)):
-        output.write(mol)
-    output.close()
+
+def _convert_molecules(source, destination, input_format, output_format):
+    from openbabel import pybel
+
+    with _atomic_path(destination) as temp:
+        with _open(source, "rt") as handle, _open(temp, "wt") as out:
+            count = 0
+            for count, block in enumerate(_molecule_blocks(handle, input_format), 1):
+                try:
+                    mol = pybel.readstring(input_format, block)
+                except OSError as exc:
+                    raise ValueError(f"Invalid {input_format} record {count}") from exc
+                text = mol.write(output_format)
+                if not text or not mol.OBMol.NumAtoms():
+                    raise ValueError(f"Cannot convert molecule {count}")
+                out.write(text)
+            if not count:
+                raise ValueError("No molecules to convert")
+
+
+def sdf_to_mol2(sdf_file: str | PathLike, mol2_file: str | PathLike) -> None:
+    _convert_molecules(sdf_file, mol2_file, "sdf", "mol2")
 
 
 def mol2_to_sdf(mol2_file: str | PathLike, sdf_file: str | PathLike) -> None:
-    from openbabel import pybel  # type: ignore
-
-    output = pybel.Outputfile("sdf", str(sdf_file), overwrite=True)
-    for mol in pybel.readfile("mol2", str(mol2_file)):
-        output.write(mol)
-    output.close()
+    _convert_molecules(mol2_file, sdf_file, "mol2", "sdf")
 
 
-def fasta_to_embl(fasta_file: str | PathLike, embl_file: str | PathLike) -> None:
+def _convert_fasta(source, destination, fmt, molecule_type=None):
     from Bio import SeqIO
+    from ..core.constants import DNA_IUPAC_ALPHABET, RNA_IUPAC_ALPHABET, STANDARD_AMINO_ACIDS
 
-    records = list(SeqIO.parse(str(fasta_file), "fasta"))
-    for record in records:
-        if not record.annotations.get("molecule_type"):
-            record.annotations["molecule_type"] = "DNA"  # 默认为 DNA
-    SeqIO.write(records, str(embl_file), "embl")
+    alphabets = {"DNA": DNA_IUPAC_ALPHABET, "RNA": RNA_IUPAC_ALPHABET,
+                 "protein": STANDARD_AMINO_ACIDS + "BJOUXZ*"}
+
+    def records(handle):
+        for record in SeqIO.parse(handle, "fasta"):
+            if fmt in ("embl", "nexus"):
+                if molecule_type not in alphabets or set(str(record.seq).upper()) - set(alphabets[molecule_type] + "-."):
+                    raise ValueError(f"Check molecule_type={molecule_type!r} for {record.id}")
+                record.annotations["molecule_type"] = molecule_type
+            yield record
+
+    with _atomic_path(destination) as temp:
+        with _open(source, "rt") as handle, _open(temp, "wt") as out:
+            if not SeqIO.write(records(handle), out, fmt):
+                raise ValueError("Empty FASTA input")
+
+
+def fasta_to_embl(fasta_file: str | PathLike, embl_file: str | PathLike, *, molecule_type="DNA") -> None:
+    """Specify DNA, RNA or protein explicitly when the sequence alphabet is ambiguous."""
+    _convert_fasta(fasta_file, embl_file, "embl", molecule_type)
 
 
 def fasta_to_phylip(fasta_file: str | PathLike, phylip_file: str | PathLike) -> None:
-    from Bio import SeqIO
-
-    records = SeqIO.parse(str(fasta_file), "fasta")
-    SeqIO.write(records, str(phylip_file), "phylip-relaxed")
+    _convert_fasta(fasta_file, phylip_file, "phylip-relaxed")
 
 
 def fasta_to_nexus(fasta_file: str | PathLike, nexus_file: str | PathLike, *, molecule_type="DNA") -> None:
-    from Bio import AlignIO
-
-    alignment = AlignIO.read(str(fasta_file), "fasta")
-    for record in alignment:
-        record.annotations["molecule_type"] = molecule_type
-    AlignIO.write(alignment, str(nexus_file), "nexus")
+    _convert_fasta(fasta_file, nexus_file, "nexus", molecule_type)
 
 
 def fasta_to_stockholm(fasta_file: str | PathLike, stockholm_file: str | PathLike) -> None:
-    from Bio import SeqIO
-
-    records = SeqIO.parse(str(fasta_file), "fasta")
-    SeqIO.write(records, str(stockholm_file), "stockholm")
+    _convert_fasta(fasta_file, stockholm_file, "stockholm")

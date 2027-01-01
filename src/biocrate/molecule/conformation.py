@@ -3,8 +3,11 @@ def generate_conformer(smiles, num_conformers=20):
     from rdkit import Chem
     from rdkit.Chem import AllChem
 
-    mol = Chem.MolFromSmiles(smiles)
-    if mol is None:
+    from .smiles import _parse
+
+    try:
+        mol = _parse(smiles)
+    except ValueError:
         return None
 
     mol = Chem.AddHs(mol)

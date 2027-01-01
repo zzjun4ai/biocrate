@@ -50,12 +50,14 @@ def pearsonr(y_true, y_pred) -> float:
     yp = _to_1d_array(y_pred, name="y_pred", dtype=float)
     _check_same_length(yt, yp)
 
-    yt_c = yt - np.mean(yt)
-    yp_c = yp - np.mean(yp)
-    denom = np.sqrt(np.sum(yt_c**2) * np.sum(yp_c**2))
-    if denom == 0:
-        raise ValueError("pearsonr is undefined when one input is constant")
-    return float(np.sum(yt_c * yp_c) / denom)
+    def normalized(values):
+        if np.all(values == values[0]):
+            raise ValueError("pearsonr is undefined when one input is constant")
+        scaled = values / np.max(np.abs(values))
+        centered = scaled - scaled.mean()
+        return centered / np.linalg.norm(centered)
+
+    return float(np.clip(normalized(yt) @ normalized(yp), -1, 1))
 
 
 def _rankdata(x: np.ndarray) -> np.ndarray:

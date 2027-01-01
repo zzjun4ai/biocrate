@@ -1,32 +1,30 @@
 """Construct one selection per ligand instance or per explicit query."""
 
+from ..protein._roles import is_protein, role
 from .geometry import _distances, _ligand_coordinates, _residue_coordinates
 from .pocket import _key, _model, _point, _radius, _residue_key, _site
 
 
 def _ligands(model, ligand_name):
-    from Bio.PDB.Polypeptide import is_aa
-
     for res in model.get_residues():
-        if res.id[0].startswith("H_") and not is_aa(res) and (
+        if role(res) == "ligand" and (
             ligand_name is None or res.resname.strip() == ligand_name.strip()
         ):
             yield res
 
 
 def list_ligands(structure, ligand_name=None, *, model_id=None):
-    """List hetero residues, excluding water and recognized amino acids."""
+    """List non-polymer candidates, including free amino acids and ions."""
     return [_residue_key(r) for r in _ligands(_model(structure, model_id), ligand_name)]
 
 
 class _PocketSearch:
     def __init__(self, model, exclude=(), *, backend="scan", points=0, radius=0.0):
         import numpy as np
-        from Bio.PDB.Polypeptide import is_aa
 
         if backend not in {"auto", "scan", "kdtree"}:
             raise ValueError("Pocket search backend must be auto, scan or kdtree")
-        residues = [r for r in model.get_residues() if is_aa(r) and _residue_key(r) not in exclude]
+        residues = [r for r in model.get_residues() if is_protein(r) and _residue_key(r) not in exclude]
         coordinates, starts, observed = _residue_coordinates(residues)
         self.keys = [_residue_key(r) for r in observed]
         self.table = coordinates, starts

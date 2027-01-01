@@ -11,6 +11,7 @@ from typing import TypedDict
 
 from ..io.structure import _read_cif_columns
 from ..io.text import _open
+from ._roles import cif_role, cif_roles
 from ._cif import _ATOM_RESIDUE_FIELDS, _atom_residues, _present, _residue_key, _rows
 
 
@@ -66,6 +67,20 @@ def _missing_residues(cif, models, observed_labels, observed_keys):
                 yield row
 
 
+def _protein_aligner():
+    from Bio.Align import PairwiseAligner
+
+    return PairwiseAligner(mode="global", match_score=1, mismatch_score=-1,
+                           open_gap_score=-2, extend_gap_score=-0.5)
+
+
+def _reference(sequence):
+    sequence = "".join(sequence.split()).upper()
+    if not re.fullmatch("[A-Z]+", sequence):
+        raise ValueError("Reference sequences must contain ungapped amino acid letters")
+    return sequence
+
+
 def _align_observed(records, reference, aligner, limit):
     from Bio.Data.PDBData import protein_letters_3to1_extended
 
@@ -100,14 +115,14 @@ def read_residue_numbering(
     Label and UniProt sequence positions are 1-based. Observed and reference
     indices are 0-based. Reference sequences are keyed by author chain ID.
     """
-    from Bio.PDB.Polypeptide import is_aa
-
     if type(max_alignments) is not int or max_alignments < 1:
         raise ValueError("max_alignments must be a positive integer")
     columns = tuple(f"_atom_site.{name}" for name in _ATOM_RESIDUE_FIELDS)
     columns += ("_pdbx_unobs_or_zero_occ_residues.", "_pdbx_poly_seq_scheme.")
+    columns += ("_entity.", "_entity_poly.", "_struct_asym.", "_atom_site.label_entity_id")
     with _open(path, "rt") as file:
         cif = _read_cif_columns(file, columns)
+    roles = cif_roles(cif)
     observed = {}
     for (serial, label, position, key, name), candidates in _atom_residues(cif).items():
         row = observed.setdefault((serial, label, position, key), _record(serial, label, position, key))
@@ -123,7 +138,10 @@ def read_residue_numbering(
     chains = defaultdict(list)
     for row in rows:
         key, names = row["residue_key"], row["residue_names"]
-        if row["observed"] and key is not None and any(is_aa(name) for name in names):
+        if row["observed"] and key is not None and any(
+            cif_role(roles, row["label_asym_id"], row["label_seq_id"], name, key[1][0]) == "protein"
+            for name in names
+        ):
             chain = row["model_serial"], row["label_asym_id"], key[0]
             row["observed_index"] = len(chains[chain])
             chains[chain].append(row)
@@ -138,13 +156,8 @@ def read_residue_numbering(
             row["uniprot_status"] = "missing_mapping" if row["observed"] else "missing_coordinates"
 
     if reference_sequences is not None:
-        from Bio.Align import PairwiseAligner
-
-        aligner = PairwiseAligner(mode="global", match_score=1, mismatch_score=-1,
-                                  open_gap_score=-2, extend_gap_score=-0.5)
-        references = {chain: "".join(seq.split()).upper() for chain, seq in reference_sequences.items()}
-        if any(not re.fullmatch("[A-Z]+", seq) for seq in references.values()):
-            raise ValueError("Reference sequences must contain ungapped amino acid letters")
+        aligner = _protein_aligner()
+        references = {chain: _reference(seq) for chain, seq in reference_sequences.items()}
         for row in rows:
             if not row["observed"]:
                 row["reference_status"] = "missing_coordinates"

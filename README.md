@@ -105,7 +105,7 @@ with TemporaryDirectory() as folder:
 - **FASTQ** 使用 `iter_fastq` 和 `write_fastq`，每条记录为 `(标题, 序列, 原始 Phred+33 质量字符串)`。标题规则同 FASTA。
 - **JSON** 使用 `read_json` 和 `write_json`。写入使用 UTF-8、两空格缩进和末尾换行。读写均拒绝非有限数值。请先把日期、UUID、数据类转为 JSON 可序列化的值。
 - **JSONL** 使用 `iter_jsonl`、`write_jsonl`、`append_jsonl` 和 `append_jsonl_many`。单条追加传入列表时整个列表占一行。批量追加只检查一次原文件末尾，写入中途失败可能留下此前已追加的记录。读取跳过空行，解析错误包含物理行号。
-- **结构与分子** 使用 `read_structure`、`write_structure(path, structure)` 和 `iter_sdf`、`read_sdf`、`write_sdf`。SDF 依赖 RDKit。`iter_sdf` 产生 `(1 基记录号, Mol 或 None)`。`read_sdf` 遇到坏记录会报错。`write_sdf` 写入分子和公共属性。
+- **结构与分子** 使用 `read_structure`、`write_structure(path, structure)` 和 `iter_sdf`、`read_sdf`、`write_sdf`。SDF 依赖 RDKit。`iter_sdf` 产生 `(1 基记录号, Mol 或 None)`。`read_sdf` 遇到坏记录会报错。`write_sdf` 写入分子和公共属性，并检查异构 SMILES。部分立体标记或自动生成的二维坐标会改变读回结果，必要时用保留字段 `BIOCRATE_STEREO_V1` 辅助恢复。请用默认的 `read_sdf` 或 `iter_sdf` 读取，第三方软件可能忽略该字段。
 - **文本** 使用 `read_text`、`write_text`、`append_text`、`iter_lines`、`read_lines` 和 `write_lines`。逐行读写保留首尾空白，读取仅移除行尾换行。
 - **表格** CSV/TSV 默认保留字符串（包括编号的前导零）。`columns=` 按名称选列。`null_value="\\N"` 等显式空值标记可区分 `None` 与空字符串。`read_parquet` 和 `write_parquet` 需要可选的 `.[parquet]`，输入或输出为 pandas DataFrame。
 - **索引** `index_fasta` 与 `index_jsonl` 为未压缩文件记录字节偏移。配合 `read_indexed_fasta` 和 `read_indexed_jsonl` 按主 ID 或 0 基记录号读取。源文件变化后应重建索引。
@@ -133,7 +133,7 @@ FASTA 的顺序读、建索引与随机读都接受 LF、CRLF、CR，以及无�
 | 序列与比对 | `fasta_to_embl`、`fasta_to_phylip`、`fasta_to_nexus`、`fasta_to_stockholm` |
 | 分子文件 | `sdf_to_mol2`、`mol2_to_sdf`，需要 Open Babel |
 
-PHYLIP、NEXUS 和 Stockholm 需要等长的比对序列。NEXUS 默认写为 DNA，蛋白质比对请传 `molecule_type="protein"`。EMBL 默认标注 DNA。
+PHYLIP、NEXUS 和 Stockholm 需要等长的比对序列。NEXUS 和 EMBL 默认按 DNA 校验。蛋白质必须传 `molecule_type="protein"`，RNA 传 `molecule_type="RNA"`。序列字母表有重叠，请根据数据来源指定。转换支持 gzip 输入和输出，失败时保留原目标文件。
 
 ## 序列和质控
 
@@ -162,10 +162,16 @@ assert alignment[1] == "A-GT"
 `io.read_structure(path)` 支持 `.pdb`、`.cif`、`.mmcif` 和这些格式的 `.gz` 文件，返回可直接用于 Bio.PDB 的 `Structure`。默认使用去掉格式及压缩后缀的文件名作为结构 ID。同名文件或需要跨项目关联时，请用 `structure_id=` 指定稳定且唯一的 ID。解析保留作者链 ID、残基编号、插入码和模型编号。用 `native=False` 可显式调用 Biopython 解析器。
 
 - `protein.extract_sequences` 返回首个模型各链的已观测氨基酸序列，`extract_sequence` 读取一条指定链。水、普通配体和未观测位置不进入序列。写 FASTA 时，空白链 ID 使用 `unnamed`。
-- `protein.map_residues` 用 Biopython 将观测结构残基映射到参考蛋白序列的 0 基下标。空位为 `None`，重复片段出现等分比对时取首个结果。该接口使用标准氨基酸比对。
+- `protein.map_residues` 用 Biopython 将观测结构残基映射到参考蛋白序列的 0 基下标。空位为 `None`，重复片段出现等分比对时取首个结果。肽链中未能转换为单字母代码的位置保留为 `X`，比对时按字面匹配。
 - `protein.ca_contacts` 返回无重复的 Cα 接触对和距离。`protein.select_structure` 按模型、链、残基或原子名复制子结构。`protein.renumber_residues` 返回重编号后的副本和旧编号到新编号的映射。
 
+结构写出时，mmCIF 使用实体表和残基位置，PDB 用 `REMARK 999 BIOCRATE` 补充仅凭坐标记录无法恢复的归属。第三方 PDB 软件可能忽略这些备注。格式转换不保证保留完整实验头信息、所有注释或超出目标格式精度的坐标。
+
 ### 提取、处理与保存口袋
+
+`pocket.list_ligands` 和批量口袋提取使用相同的配体判定。mmCIF 优先使用实体类型，`non-polymer` 包括游离氨基酸、离子和添加剂，水、支链糖和聚合物内部的修饰残基不单独列出。蛋白序列、Cα 接触和口袋邻域只使用肽链残基。配体候选不代表已确认的底物。
+
+PDB 结合 `MODRES`、`SEQRES`、`TER` 推断归属，并用 `HETNAM` 和 `LINK` 识别相连的吡喃糖或呋喃糖。记录不全或直接传入外部 Bio.PDB 对象时，按异源标记和残基名回退，可能无法区分游离修饰氨基酸与链内残基。需要精确归属时优先读取含实体信息的原始 mmCIF。
 
 下面的例子需要一份含目标配体的本地结构文件。每个同名配体实例独立提取，结果可跨多条链，半径单位是 Å。
 
@@ -259,7 +265,7 @@ assert enzyme.michaelis_menten_rate(substrate=km, km=km, vmax=10) == 5
 - `is_valid_ec_number` 和 `normalize_ec_number` 检查四级编号格式，不查询 EC 是否已获登记。缺失的尾部层级写成 `-`，解析为 `None`。临时编号保留 `n` 前缀。`ec_class_name` 返回一级类名，`ec_distance` 计算已知前缀间的树路径长度，不能据此判断化学相似度。
 - `classify_cofactor`、`is_known_cofactor` 和 `identify_cofactors` 按常见缩写或指定 ChEBI ID 识别候选组分。词表见 [cofactor.py](src/biocrate/enzyme/cofactor.py)，参考 [Rhea 化合物表](https://ftp.expasy.org/databases/rhea/tsv/chebiId_name.tsv)。具体反应中的角色需要注释支持，程序不会自动删除 ATP、NADH 等组分。
 - `convert_kcat` 支持 `s^-1`、`min^-1`、`h^-1`，默认输出每秒。浓度支持 `M`、`mM`、`uM`、`µM`、`μM`、`nM`、`pM`，默认输出 mol/L。`turnover_number(vmax, enzyme_concentration)` 要求浓度单位一致。上例的催化效率单位为 M⁻¹·s⁻¹。单底物速率公式要求底物浓度和 Km 同单位。
-- `parse_enzyme_annotation(entry)` 汇总名称、序列、物种、EC、催化活动、位点、辅因子和 PDB ID。`parse_catalytic_activities` 逐条保留反应式、EC、Rhea、ChEBI、证据和生理方向。`extract_reaction_ids` 只汇总主反应编号。`extract_catalytic_sites`、`extract_binding_sites` 和 `extract_cofactors` 返回原始条目，UniProt 位点沿用 **1 基闭区间**。
+- `parse_enzyme_annotation(entry)` 汇总名称、序列、物种、EC、催化活动、位点、辅因子和 PDB ID。EC 汇总也包含别名、`includes` 和 `contains` 中的编号，保留含 `-` 的部分分类。`parse_catalytic_activities` 逐条保留反应式、EC、Rhea、ChEBI、证据和生理方向。`extract_reaction_ids` 只汇总主反应编号。`extract_catalytic_sites`、`extract_binding_sites` 和 `extract_cofactors` 返回原始条目，UniProt 位点沿用 **1 基闭区间**。
 
 ## 反应清洗与去重
 
@@ -425,6 +431,8 @@ assert overlap == {"enzymes": set(), "reactions": set(), "pairs": set()}
 `deduplicate_pairs` 按首次出现顺序去重。可通过 `enzyme_ids`、`reaction_ids` 传入原始 ID 到代表 ID 的映射，再合并配对。传入的映射必须覆盖相应列。
 
 `split_double_cold` 将直接或间接共享酶或反应的记录划入同一连通分量，保留所有重复行和原始 0 基行号。`test_fraction` 按分量数计算，实际行数比例可能偏离目标。只有一个连通分量时函数会报错。需要隔离同源簇时，先将每行 ID 换成相应簇 ID，保持行数与行序不变。仅需隔离单列时使用 `group_split`。
+
+`split_double_cold`、`split_double_cold_three_way` 和 `audit_pair_split` 均可传 `sequences={酶ID: 序列}`。此时先去空白、转大写，将完全相同的序列归并，再按代表 ID 划分或检查。报告中的酶 ID 为代表 ID，行号仍对应输入。未传时按原 ID 处理。
 
 ### 双冷切分报告和 Rhea 版本比较
 

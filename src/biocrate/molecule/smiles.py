@@ -1,8 +1,9 @@
 def mol_from_smiles(smiles):
     from rdkit import Chem
 
-    mol = Chem.MolFromSmiles(smiles)
-    if not mol:
+    try:
+        mol = _parse(smiles)
+    except ValueError:
         return None
     params = Chem.RemoveHsParameters()
     params.removeDummyNeighbors = True
@@ -12,7 +13,6 @@ def mol_from_smiles(smiles):
 def canonicalize_smiles(smiles: str, isomeric: bool = True):
     from rdkit import Chem
 
-    smiles = smiles.strip()
     mol = mol_from_smiles(smiles)
     if not mol:
         return None
@@ -24,8 +24,9 @@ def molecular_properties(smiles: str):
     from rdkit import Chem
     from rdkit.Chem import rdMolDescriptors
 
-    mol = Chem.MolFromSmiles(smiles)
-    if not mol:
+    try:
+        mol = _parse(smiles)
+    except ValueError:
         return None, None, None, None, None
     inchi = Chem.MolToInchi(mol)
     inchikey = Chem.InchiToInchiKey(inchi)  # type: ignore
@@ -38,6 +39,9 @@ def molecular_properties(smiles: str):
 def _parse(smiles: str):
     from rdkit import Chem
 
+    smiles = smiles.strip()
+    if len(smiles.splitlines()) != 1:
+        raise ValueError(f"Invalid SMILES: {smiles!r}")
     params = Chem.SmilesParserParams()
     params.parseName = False
     mol = Chem.MolFromSmiles(smiles, params)
